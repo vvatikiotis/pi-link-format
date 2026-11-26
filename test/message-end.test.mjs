@@ -68,15 +68,34 @@ for (const text of ['[](./index.ts)', '![](./photo.png)', '[Source]()', '[Source
   });
 }
 
-test('Preserve standalone paths, including inline code, without coloring', async () => {
+test('Convert an absolute path inside inline code, including spaces', async () => {
+  const path = '/Users/example/Notes/Financials and Trading/RobotWealth/duckdb_intro_R.qmd';
+  const url = 'file:///Users/example/Notes/Financials%20and%20Trading/RobotWealth/duckdb_intro_R.qmd';
+  assert.equal(await output(`\`${path}\`\n\nDescription`), `${url}\n\nDescription`);
+  assert.equal(await output(`See \`${path}\`, or \`\`/tmp/my file.md\`\`.`), `See ${url}, or file:///tmp/my%20file.md.`);
+});
+
+test('Color only the converted URL for an absolute path in inline code', async () => {
+  const context = { mode: 'tui', ui: { theme: { fg(token, value) {
+    assert.equal(token, 'mdCode');
+    return `\u001b[35m${value}\u001b[39m`;
+  } } } };
+  assert.equal(await output('See `/tmp/my file.md`.', '/workspace/project', context),
+    'See \u001b[35mfile:///tmp/my%20file.md\u001b[39m.');
+});
+
+test('Preserve other standalone paths and inline code without coloring', async () => {
   const context = { mode: 'tui', ui: { theme: { fg() {
     assert.fail('Standalone paths must not be colored');
   } } } };
   for (const input of [
     'Edit /Users/vatikiot/devel/code/my-network/synapse-data/homeserver.yaml:',
-    '- Main guide: /opt/pi/README.md\n- Docs: `/opt/pi/docs/`',
+    '- Main guide: /opt/pi/README.md\n- Docs: /opt/pi/docs/',
     'Read /tmp/app.log, then https://example.com/a and file:///tmp/existing.',
-    'Read `/tmp/my file.md`.',
+    'Read `cat /tmp/my file.md`.',
+    'Read `./file.md`, `//example.com/file`, or `file:///tmp/existing`.',
+    'Read ``the path `/tmp/my file.md` ``.',
+    'Unclosed `/tmp/my file.md',
     'Read ./index.ts or ../README.md.',
     'Docs: ./docs/\nParent: `../my file.md`',
   ]) assert.equal(await output(input, '/workspace/project', context), input);
@@ -88,7 +107,7 @@ test('Preserve fenced blocks including path-only and unclosed blocks', async () 
     '~~~\n./docs/\n~~~',
     '```\n../SPEC.md\n```',
     '```sh\ncat ./SPEC.md\n```',
-    '```md\n![Photo](./photo.png)\n[Site](https://example.com)\n```',
+    '```md\n![Photo](./photo.png)\n[Site](https://example.com)\n`/tmp/my file.md`\n```',
     '````\n```\n/tmp/file\n````',
     '~~~\n```\n/tmp/file\n~~~',
     '  ```text\r\n/tmp/file\r\n  ````\r\n',

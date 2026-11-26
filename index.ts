@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 /**
- * Rewrite Markdown links and images.
+ * Rewrite Markdown links, images, and absolute paths in inline code.
  *
  * Links:
  *   [Label](Destination) -> Label Destination
@@ -29,27 +29,36 @@ function rewriteLinks(text: string, cwd: string, colorDestination: (destination:
   }).join("");
 }
 
+const referencePattern = /(!?)\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+// Match whole inline code spans so backticks inside a longer span are not treated as delimiters.
+const linePattern = new RegExp(/(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)/.source + "|" + referencePattern.source, "g");
+
 function rewriteLine(text: string, cwd: string, colorDestination: (destination: string) => string, colorLabel: (label: string) => string): string {
-  return text.replace(
-    /(!?)\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g,
-    (_match, image: string, label: string, destination: string) => {
-      if (
-        destination.startsWith("./") ||
-        destination.startsWith("../") ||
-        (destination.startsWith("/") && !destination.startsWith("//"))
-      ) {
-        destination = pathToFileURL(resolve(cwd, destination)).href;
-      }
+  function rewriteReference(_match: string, image: string, label: string, destination: string): string {
+    if (
+      destination.startsWith("./") ||
+      destination.startsWith("../") ||
+      (destination.startsWith("/") && !destination.startsWith("//"))
+    ) {
+      destination = pathToFileURL(resolve(cwd, destination)).href;
+    }
 
-      if (image === "!") {
-        // Preserve the image and append its destination.
-        return `![${label}](${destination})\n\n${colorDestination(destination)}`;
-      }
+    if (image === "!") {
+      // Preserve the image and append its destination.
+      return `![${label}](${destination})\n\n${colorDestination(destination)}`;
+    }
 
-      // Show both the label and destination without Markdown link rendering.
-      return `${colorLabel(label)} ${colorDestination(destination)}`;
-    },
-  );
+    // Show both the label and destination without Markdown link rendering.
+    return `${colorLabel(label)} ${colorDestination(destination)}`;
+  }
+
+  return text.replace(linePattern, (match, delimiter: string | undefined, code: string, image: string, label: string, destination: string) => {
+    if (!delimiter) return rewriteReference(match, image, label, destination);
+    if (code.startsWith("/") && !code.startsWith("//")) {
+      return colorDestination(pathToFileURL(code).href);
+    }
+    return delimiter + code.replace(referencePattern, rewriteReference) + delimiter;
+  });
 }
 
 export default function (pi: ExtensionAPI) {

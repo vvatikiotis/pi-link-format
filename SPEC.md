@@ -75,15 +75,22 @@ Examples: `../README.md` becomes `file:///workspace/README.md`; `/tmp/app.log` b
 
 This includes bare filenames, `src/index.ts`, `~/file`, `$HOME/file`, Windows paths, `//example.com/photo.png`, existing `file:` URLs, web URLs, `mailto:` URLs, fragments, and queries. The extension does not open targets or guarantee terminal click behavior.
 
-### Journey: preserve paths outside Markdown references
+### Journey: display file URLs for absolute paths in inline code
 
-#### Preserve standalone paths
+#### Convert absolute paths in inline code
 
-**Given** an assistant message contains standalone absolute or relative paths, either plain or inside inline code.
+**Given** an inline code span on one line contains only a filesystem path beginning with a single `/`, such as `/Users/example/My Notes/report.md`.
+**When** the assistant message finishes.
+**Then** the whole span, including its backticks, becomes `file:///Users/example/My%20Notes/report.md`.
+**And** surrounding text and punctuation remain unchanged.
+**And** in TUI mode the URL uses the active theme's `mdCode` foreground color. Other modes add no ANSI codes.
+
+#### Preserve other standalone paths
+
+**Given** an assistant message contains bare absolute or relative paths in prose, or inline code containing a relative path, a `//` destination, or a command such as `cat /tmp/app.log`.
 **When** the message finishes.
 **Then** those paths remain unchanged, including punctuation and inline-code delimiters.
 **And** no color is added to those paths in TUI mode.
-**And** only destinations in recognized Markdown links and images are converted.
 
 For example, `Edit /Users/vatikiot/devel/code/my-network/synapse-data/homeserver.yaml:` remains unchanged, as do `./docs/` and `../README.md`.
 
@@ -139,7 +146,7 @@ The same presentation applies to non-filesystem image destinations without conve
 **Given** text contains empty labels or destinations, a destination containing spaces, `[Outer [Inner]](./index.ts)`, reference links, reference definitions, or autolinks.
 **When** completion runs.
 **Then** those references remain unchanged.
-**And** all paths and URLs outside recognized Markdown links and images remain unchanged.
+**And** paths and URLs outside recognized Markdown links and images remain unchanged, except for absolute paths in inline code as specified above.
 
 #### Rewrite inside inline code and after a backslash
 
