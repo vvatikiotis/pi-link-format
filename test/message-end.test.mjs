@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import extension from '../index.ts';
 
@@ -68,20 +71,31 @@ for (const text of ['[](./index.ts)', '![](./photo.png)', '[Source]()', '[Source
   });
 }
 
-test('Convert an absolute path inside inline code, including spaces', async () => {
-  const path = '/Users/example/Notes/Financials and Trading/RobotWealth/duckdb_intro_R.qmd';
-  const url = 'file:///Users/example/Notes/Financials%20and%20Trading/RobotWealth/duckdb_intro_R.qmd';
-  assert.equal(await output(`\`${path}\`\n\nDescription`), `${url}\n\nDescription`);
-  assert.equal(await output(`See \`${path}\`, or \`\`/tmp/my file.md\`\`.`), `See ${url}, or file:///tmp/my%20file.md.`);
+mkdirSync('tmp', { recursive: true });
+const fixtures = mkdtempSync(join('tmp', 'inline-paths-'));
+const existing = join(process.cwd(), fixtures, 'my notes.md');
+writeFileSync(existing, '');
+const existingUrl = pathToFileURL(existing).href;
+
+test('Convert an existing absolute path inside inline code, including spaces', async () => {
+  assert.match(existingUrl, /my%20notes\.md$/);
+  assert.equal(await output(`\`${existing}\`\n\nDescription`), `${existingUrl}\n\nDescription`);
+  assert.equal(await output(`See \`${existing}\`, or \`\`${existing}\`\`.`), `See ${existingUrl}, or ${existingUrl}.`);
 });
 
-test('Color only the converted URL for an absolute path in inline code', async () => {
+test('Preserve inline code that is not an existing absolute path', async () => {
+  for (const input of ['`/subagent <agent> <task>`', '`/help`', `\`${existing}.missing\``]) {
+    assert.equal(await output(input), input);
+  }
+});
+
+test('Color only the converted URL for an existing absolute path in inline code', async () => {
   const context = { mode: 'tui', ui: { theme: { fg(token, value) {
     assert.equal(token, 'mdCode');
     return `\u001b[35m${value}\u001b[39m`;
   } } } };
-  assert.equal(await output('See `/tmp/my file.md`.', '/workspace/project', context),
-    'See \u001b[35mfile:///tmp/my%20file.md\u001b[39m.');
+  assert.equal(await output(`See \`${existing}\`.`, '/workspace/project', context),
+    `See \u001b[35m${existingUrl}\u001b[39m.`);
 });
 
 test('Preserve other standalone paths and inline code without coloring', async () => {

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -54,7 +55,8 @@ function rewriteLine(text: string, cwd: string, colorDestination: (destination: 
 
   return text.replace(linePattern, (match, delimiter: string | undefined, code: string, image: string, label: string, destination: string) => {
     if (!delimiter) return rewriteReference(match, image, label, destination);
-    if (code.startsWith("/") && !code.startsWith("//")) {
+    // Slash commands such as `/help` look like paths, so require an existing target.
+    if (code.startsWith("/") && !code.startsWith("//") && existsSync(code)) {
       return colorDestination(pathToFileURL(code).href);
     }
     return delimiter + code.replace(referencePattern, rewriteReference) + delimiter;

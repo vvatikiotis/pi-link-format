@@ -80,10 +80,17 @@ This includes bare filenames, `src/index.ts`, `~/file`, `$HOME/file`, Windows pa
 #### Convert absolute paths in inline code
 
 **Given** an inline code span on one line contains only a filesystem path beginning with a single `/`, such as `/Users/example/My Notes/report.md`.
+**And** that path exists on the filesystem when the message finishes.
 **When** the assistant message finishes.
 **Then** the whole span, including its backticks, becomes `file:///Users/example/My%20Notes/report.md`.
 **And** surrounding text and punctuation remain unchanged.
 **And** in TUI mode the URL uses the active theme's `mdCode` foreground color. Other modes add no ANSI codes.
+
+#### Preserve inline code that is not an existing path
+
+**Given** an inline code span contains `/help`, `/subagent <agent> <task>`, or another text beginning with a single `/` that names no existing file or directory.
+**When** the assistant message finishes.
+**Then** the span remains unchanged, including its backticks.
 
 #### Preserve other standalone paths
 
