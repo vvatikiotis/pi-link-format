@@ -63,21 +63,40 @@ function rewriteLine(text: string, cwd: string, colorDestination: (destination: 
   });
 }
 
+type Context = { cwd: string; mode: string; ui: { theme: { fg(token: string, text: string): string } } };
+
+function rewriteWithContext(text: string, ctx: Context): string {
+  const tui = ctx.mode === "tui";
+  return rewriteLinks(
+    text,
+    ctx.cwd,
+    (destination) => tui ? ctx.ui.theme.fg("mdCode", destination) : destination,
+    (label) => tui ? ctx.ui.theme.fg("mdHeading", label) : label,
+  );
+}
+
 export default function (pi: ExtensionAPI) {
+  let session: Context | undefined;
+
+  // In TUI mode, rewrite and color at render time so the stored message, and the model, keep the original Markdown.
+  pi.on("session_start", async (_event, ctx) => {
+    session = ctx;
+  });
+  pi.registerMarkdownTransformer(
+    (markdown) => session?.mode === "tui" ? rewriteWithContext(markdown, session) : markdown,
+    { messageTypes: ["assistant"] },
+  );
+
+  // Other modes have no render hook, so rewrite the finished message itself.
   pi.on("message_end", async (event, ctx) => {
-    if (event.message.role !== "assistant") return;
+    if (ctx.mode === "tui" || event.message.role !== "assistant") return;
 
     let changed = false;
 
     const content = event.message.content.map((block) => {
       if (block.type !== "text") return block;
 
-      const rewritten = rewriteLinks(
-        block.text,
-        ctx.cwd,
-        (destination) => ctx.mode === "tui" ? ctx.ui.theme.fg("mdCode", destination) : destination,
-        (label) => ctx.mode === "tui" ? ctx.ui.theme.fg("mdHeading", label) : label,
-      );
+      const rewritten = rewriteWithContext(block.text, ctx);
 
       if (rewritten === block.text) return block;
 

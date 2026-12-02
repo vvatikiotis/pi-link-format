@@ -1,6 +1,6 @@
 # Markdown link and image behavior
 
-This is the authoritative behavioral specification. In examples, `\n` denotes a newline. The working directory is `/workspace/project` unless stated otherwise.
+This is the authoritative behavioral specification. Throughout, "the message finishes" and "completion runs" mean that the rewrite is applied: in print, JSON, and RPC modes to the completed message, which stores the rewritten text; in TUI mode when Pi renders assistant Markdown, which leaves the stored message and the model context unchanged. In examples, `\n` denotes a newline. The working directory is `/workspace/project` unless stated otherwise.
 
 ## Implemented behavior
 
@@ -38,11 +38,21 @@ As a Pi user, I want both a link's label and destination visible on the same lin
 
 **Given** completion runs in TUI mode.
 **When** a recognized link is rewritten.
+**And** the ANSI color codes appear only in the rendered output, never in the stored message or the model context.
 **Then** its label (the descriptive text in square brackets) uses the active theme's `mdHeading` foreground color.
 **And** its displayed destination uses only the active theme's `mdCode` foreground color, not `mdHeading`.
 **And** any optional Markdown title remains discarded.
 **And** this applies to all destinations, including web URLs and absolute file URLs.
 **And** the label and destination are separated by one space with existing line breaks preserved.
+
+#### Render in TUI mode without changing the stored message
+
+**Given** completion runs in TUI mode.
+**When** an assistant message finishes.
+**Then** the stored message is unchanged.
+**And** Pi's Markdown transformer for assistant messages applies the rewrite when rendering, including streaming updates, restored sessions, and width changes.
+**And** the rewrite uses the working directory of the latest started session.
+**And** other message types are not rewritten.
 
 #### Leave other modes uncolored
 
@@ -168,7 +178,7 @@ The same presentation applies to non-filesystem image destinations without conve
 **When** completion runs.
 **Then** the respective output is `Example https://example.com/a(b)` or `![Photo](file:///workspace/project/a(b)\n\nfile:///workspace/project/a(b.png)`.
 
-Verification uses the registered completed-message handler with a minimal host. Live Pi rendering and terminal opening behavior are not verified by these tests.
+Verification uses the registered completed-message handler and Markdown transformer with a minimal host. Live Pi rendering and terminal opening behavior are not verified by these tests.
 
 ## Approved, not implemented
 

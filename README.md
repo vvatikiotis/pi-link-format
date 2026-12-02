@@ -1,6 +1,6 @@
 # pi-link-format
 
-A Pi extension that displays links as `Label destination` in completed assistant replies, with one space between them. This applies to web links and local file references. In TUI mode, destinations use the active theme's Markdown code color; link labels use its Markdown heading color. Markdown link and image destinations beginning with `./`, `../`, or a single `/` become absolute `file:` URLs using Pi's current working directory. Existing line breaks are preserved; no new line break is added to links. Optional Markdown titles are removed.
+A Pi extension that displays links as `Label destination` in assistant replies, with one space between them. In TUI mode the rewrite happens when Pi renders the reply, so the stored message and the model keep the original Markdown. In print, JSON, and RPC modes it rewrites the completed message. This applies to web links and local file references. In TUI mode, destinations use the active theme's Markdown code color; link labels use its Markdown heading color. Markdown link and image destinations beginning with `./`, `../`, or a single `/` become absolute `file:` URLs using Pi's current working directory. Existing line breaks are preserved; no new line break is added to links. Optional Markdown titles are removed.
 
 If an inline code span contains only an existing path beginning with a single `/`, the extension replaces the span with a `file:` URL and encodes spaces in the path. In TUI mode, the URL uses the Markdown code color. For example:
 

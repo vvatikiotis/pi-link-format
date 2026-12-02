@@ -5,11 +5,23 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import extension from '../index.ts';
 
-// Single approved seam: registered message_end handler, never private helpers.
-let complete;
-extension({ on(event, handler) { assert.equal(event, 'message_end'); complete = handler; } });
+// Approved seams: registered message_end handler and Markdown transformer, never private helpers.
+const handlers = {};
+let transform, transformOptions;
+extension({
+  on(event, handler) { handlers[event] = handler; },
+  registerMarkdownTransformer(transformer, options) { transform = transformer; transformOptions = options; },
+});
+const complete = handlers.message_end;
 const message = text => ({ role: 'assistant', content: [{ type: 'text', text }], timestamp: 123 });
 async function output(text, cwd = '/workspace/project', context = {}) {
+  if (context.mode === 'tui') {
+    // TUI mode renders through the transformer; the stored message stays unchanged.
+    const ctx = { cwd, ...context };
+    assert.equal(await complete({ message: message(text) }, ctx), undefined);
+    await handlers.session_start({}, ctx);
+    return transform(text, { messageType: 'assistant', isStreaming: false, availableWidth: 80 });
+  }
   const original = message(text);
   const result = await complete({ type: 'message_end', message: original }, { cwd, ...context });
   return (result?.message ?? original).content[0].text;
@@ -172,4 +184,19 @@ test('Keep text blocks separate', async () => {
 
 test('Convert relative and absolute paths: relative link', async () => {
   assert.equal(await output('[Source](./src/index.ts)'), link('Source', 'file:///workspace/project/src/index.ts'));
+});
+
+test('Register the transformer only for assistant messages', () => {
+  assert.deepEqual(transformOptions, { messageTypes: ['assistant'] });
+});
+test('Leave Markdown unchanged when not in TUI mode', async () => {
+  await handlers.session_start({}, { cwd: '/workspace/project', mode: 'print' });
+  assert.equal(transform('[Source](./index.ts)', { messageType: 'assistant' }), '[Source](./index.ts)');
+});
+test('Render with the working directory of the latest session', async () => {
+  const ui = { theme: { fg: (_token, text) => text } };
+  await handlers.session_start({}, { cwd: '/workspace/one', mode: 'tui', ui });
+  assert.equal(transform('[Source](./index.ts)', { messageType: 'assistant' }), link('Source', 'file:///workspace/one/index.ts'));
+  await handlers.session_start({}, { cwd: '/workspace/two', mode: 'tui', ui });
+  assert.equal(transform('[Source](./index.ts)', { messageType: 'assistant' }), link('Source', 'file:///workspace/two/index.ts'));
 });
